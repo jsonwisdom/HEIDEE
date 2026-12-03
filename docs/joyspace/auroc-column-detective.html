@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Who wins when you change the question?</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#fff8e7;color:#1d332e;font:1.06rem/1.55 system-ui,sans-serif}
+main{max-width:53rem;padding:clamp(1rem,5vw,3rem);margin:auto}
+h1,h2{font-family:Georgia,serif;line-height:1.08}h1{font-size:clamp(2.4rem,7vw,4rem);margin:.3em 0}
+fieldset,section{border:1px solid #9ba997;border-radius:.7rem;padding:1rem;margin:1rem 0}
+legend,label{font-weight:700}label{display:block;padding:.35rem 0}
+button{font:inherit;font-weight:700;min-height:44px;padding:.55rem .8rem;margin:.3rem .3rem 0 0;background:#204f43;color:white;border:2px solid #204f43;border-radius:.4rem}
+.secondary{background:transparent;color:#204f43}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #a54323;outline-offset:3px}
+table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:.45rem;border-bottom:1px solid #b6b99d}
+details{margin:1rem 0}summary{font-weight:700}
+</style>
+</head>
+<body><main>
+<header><strong>JoySpace × HEIDEE · Classes with Glasses</strong><h1>Who wins when you change the question?</h1><p>Try two ways of ranking the same anomaly-detection results. Then check whether a copied number belongs in its column.</p></header>
+<fieldset><legend>Choose how samples are ranked</legend>
+<label><input type="radio" name="metric" value="AUROC_A1" checked> A1 · Count flagged subsegments</label>
+<label><input type="radio" name="metric" value="AUROC_A2"> A2 · Average decision scores</label>
+</fieldset>
+<section aria-labelledby="ranking"><h2 id="ranking">Reported point estimates</h2>
+<table><thead><tr><th scope="col">Method</th><th scope="col" id="column">AUROC A1</th></tr></thead><tbody>
+<tr><th scope="row">QK25</th><td id="qk25"></td></tr><tr><th scope="row">QK23</th><td id="qk23"></td></tr>
+</tbody></table><p id="leader" role="status"></p></section>
+<section aria-labelledby="challenge"><h2 id="challenge">Check the copied claim</h2>
+<p id="claim"></p>
+<button id="check" type="button">Check against Table 4</button>
+<button id="swap" type="button" class="secondary">Swap A1 and A2 in the copy</button>
+<button id="source" type="button" class="secondary">Hide source fixture</button>
+<p id="status" role="status"></p>
+<button id="download" type="button" class="secondary" hidden>Download private witness copy</button>
+<button id="clear" type="button" class="secondary">Clear my work</button>
+</section>
+<details><summary>Source and scope</summary><p>Tomono and Tsujimura, arXiv:2611.37006v1, p. 10, Table 4, Experiment 3. The controls read locally embedded cells from the pinned witness. The paper reports a state-vector simulation. These are rankings of two reported point estimates. Independent six-qubit replication, hardware speed, and operational advantage remain open.</p>
+<p>HEIDEE’s local witness-copy design and JOY’s Δ17 rule to preserve UNKNOWN inform this activity. Downloads stay on this device. Clear removes the interaction state from this tab.</p></details>
+</main>
+<script id="evidence">
+const canonical = {
+  QK25: { AUROC_A1:"0.942", AUROC_A2:"0.901" },
+  QK23: { AUROC_A1:"0.904", AUROC_A2:"0.913" }
+};
+const labels = { AUROC_A1:"AUROC A1", AUROC_A2:"AUROC A2" };
+function inspect(metric, swapped, sourcePresent) {
+  const other = metric === "AUROC_A1" ? "AUROC_A2" : "AUROC_A1";
+  const claim = canonical.QK25[swapped ? other : metric];
+  if (!sourcePresent) return {claim, status:"UNKNOWN", reason:"Source fixture unavailable. No credit."};
+  const expected = canonical.QK25[metric];
+  if (claim !== expected) return {claim, status:"FAILED", reason:"QK25 " + labels[metric] + " is " + expected + " in Table 4. The copy says " + claim + "."};
+  return {claim, status:"REPORTED_SIMULATION", reason:"The copied value matches the labeled source cell."};
+}
+function leaderFor(metric) {
+  return Number(canonical.QK25[metric]) > Number(canonical.QK23[metric]) ? "QK25" : "QK23";
+}
+</script>
+<script>
+const byId = id => document.getElementById(id);
+let metric = 'AUROC_A1', swapped = false, sourcePresent = true, receipt = '', objectUrl;
+function render() {
+  receipt = '';
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = undefined;
+  byId('status').textContent = '';
+  byId('download').hidden = true;
+  byId('column').textContent = labels[metric];
+  byId('qk25').textContent = sourcePresent ? canonical.QK25[metric] : 'UNKNOWN';
+  byId('qk23').textContent = sourcePresent ? canonical.QK23[metric] : 'UNKNOWN';
+  byId('leader').textContent = sourcePresent ? leaderFor(metric) + ' leads this column.' : 'Leader unknown while the source fixture is hidden.';
+  byId('claim').textContent = 'Copy claims QK25 ' + labels[metric] + ' = ' + inspect(metric,swapped,sourcePresent).claim + '.';
+  byId('swap').textContent = swapped ? 'Restore original labels in the copy' : 'Swap A1 and A2 in the copy';
+  byId('source').textContent = sourcePresent ? 'Hide source fixture' : 'Restore source fixture';
+}
+for (const input of document.querySelectorAll('[name="metric"]')) input.onchange = () => {
+  metric = input.value;
+  render();
+};
+byId('swap').onclick = () => { swapped = !swapped; render(); };
+byId('source').onclick = () => { sourcePresent = !sourcePresent; render(); };
+byId('check').onclick = () => {
+  const result = inspect(metric,swapped,sourcePresent);
+  byId('status').textContent = result.status + ' · ' + result.reason;
+  receipt = ['HEIDEE / JoySpace witness copy','Paper: arXiv:2611.37006v1 · Table 4 · Experiment 3',
+    'Column: ' + labels[metric], 'Copied QK25 score: ' + result.claim,
+    'Point-estimate leader: ' + (sourcePresent ? leaderFor(metric) : 'UNKNOWN'),
+    'Result: ' + result.status, result.reason,
+    'Credit applies only to matching reported simulation evidence.'].join('\n') + '\n';
+  byId('download').hidden = false;
+};
+byId('download').onclick = () => {
+  if (!receipt) return;
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(new Blob([receipt],{type:'text/plain;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = 'auroc-witness-copy.txt';
+  document.body.append(link);
+  link.click();
+  link.remove();
+};
+byId('clear').onclick = () => {
+  metric = 'AUROC_A1'; swapped = false; sourcePresent = true;
+  document.querySelector('[value="AUROC_A1"]').checked = true;
+  render();
+  byId('status').textContent = 'Work cleared.';
+};
+render();
+</script>
+</body></html>
